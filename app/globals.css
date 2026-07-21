@@ -1,0 +1,164 @@
+@import "tailwindcss";
+@import "@fontsource/press-start-2p";
+@import "@fontsource/vt323";
+
+/* ---------------------------------------------------------------------
+   SplitPixel design tokens
+   Display face: Press Start 2P (true pixel bitmap) — used sparingly for
+   logo, stat numbers, section eyebrows.
+   Body face: VT323 — a readable retro terminal monospace used for all
+   running text, inputs, and buttons so the UI stays legible at any size.
+   Signature: chunky hard-edged "pixel shadow" (no blur, offset only) +
+   notched pixel corners instead of border-radius, on every interactive
+   surface.
+------------------------------------------------------------------- */
+
+:root {
+  --pc-bg: #0d0b17;
+  --pc-bg-elevated: #14111f;
+  --pc-surface: #1a1730;
+  --pc-surface-2: #221d3d;
+  --pc-border: #3a3363;
+  --pc-border-strong: #4d4482;
+  --pc-text: #f2efff;
+  --pc-text-muted: #9a93c2;
+  --pc-text-dim: #6b6494;
+
+  --pc-lime: #c6ff3d;
+  --pc-lime-shadow: #6f8f1a;
+  --pc-pink: #ff4fc3;
+  --pc-pink-shadow: #8f2a6c;
+  --pc-cyan: #4fe3ff;
+  --pc-cyan-shadow: #1f7d8f;
+  --pc-amber: #ffc93d;
+  --pc-amber-shadow: #8f6f1a;
+  --pc-red: #ff5c5c;
+  --pc-red-shadow: #8f2a2a;
+
+  --background: var(--pc-bg);
+  --foreground: var(--pc-text);
+}
+
+.theme-light {
+  --pc-bg: #f4f1ff;
+  --pc-bg-elevated: #ffffff;
+  --pc-surface: #ffffff;
+  --pc-surface-2: #ece7ff;
+  --pc-border: #cfc6f7;
+  --pc-border-strong: #a99df0;
+  --pc-text: #1c1830;
+  --pc-text-muted: #5b5480;
+  --pc-text-dim: #8b84ad;
+
+  --background: var(--pc-bg);
+  --foreground: var(--pc-text);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-display: "Press Start 2P", monospace;
+  --font-body: "VT323", monospace;
+}
+
+* {
+  border-color: var(--pc-border);
+}
+
+html {
+  background: var(--pc-bg);
+}
+
+body {
+  background: var(--pc-bg);
+  color: var(--pc-text);
+  font-family: var(--font-body), monospace;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.font-display {
+  font-family: var(--font-display), monospace;
+}
+
+/* Pixel-cut notched corners: a small stepped square is removed from each
+   corner instead of rounding it, so surfaces read as pixel-art chips. */
+.pixel-notch {
+  clip-path: polygon(
+    0 8px, 8px 8px, 8px 0,
+    calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%,
+    8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px)
+  );
+}
+
+.pixel-notch-sm {
+  clip-path: polygon(
+    0 4px, 4px 4px, 4px 0,
+    calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)
+  );
+}
+
+.pixel-border {
+  border: 3px solid var(--pc-border-strong);
+}
+
+.pixel-shadow {
+  box-shadow: 5px 5px 0 0 var(--pc-border-strong);
+}
+
+.pixel-shadow-sm {
+  box-shadow: 3px 3px 0 0 var(--pc-border-strong);
+}
+
+.pixel-shadow-lime { box-shadow: 5px 5px 0 0 var(--pc-lime-shadow); }
+.pixel-shadow-pink { box-shadow: 5px 5px 0 0 var(--pc-pink-shadow); }
+.pixel-shadow-cyan { box-shadow: 5px 5px 0 0 var(--pc-cyan-shadow); }
+.pixel-shadow-amber { box-shadow: 5px 5px 0 0 var(--pc-amber-shadow); }
+.pixel-shadow-red { box-shadow: 5px 5px 0 0 var(--pc-red-shadow); }
+
+.pixel-press {
+  transition: transform 0.08s steps(2, end), box-shadow 0.08s steps(2, end);
+}
+.pixel-press:hover {
+  transform: translate(-2px, -2px);
+}
+.pixel-press:active {
+  transform: translate(2px, 2px);
+  box-shadow: none !important;
+}
+
+::selection {
+  background: var(--pc-lime);
+  color: #0d0b17;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--pc-bg-elevated);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--pc-border-strong);
+}
+
+.scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
