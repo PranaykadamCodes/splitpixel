@@ -13,9 +13,9 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const summary = getDashboardSummary(user.id);
-  const recentExpenses = getRecentExpensesForUser(user.id, 6);
-  const activity = getUserActivity(user.id, 8);
+  const summary = await getDashboardSummary(user.id);
+  const recentExpenses = await getRecentExpensesForUser(user.id, 6);
+  const activity = await getUserActivity(user.id, 8);
 
   return (
     <div className="space-y-8">

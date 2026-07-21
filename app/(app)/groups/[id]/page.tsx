@@ -22,14 +22,14 @@ export default async function GroupDetailPage({
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const group = getGroupById(id);
+  const group = await getGroupById(id);
   if (!group) notFound();
-  if (!isGroupMember(id, user.id)) notFound();
+  if (!(await isGroupMember(id, user.id))) notFound();
 
-  const members = getGroupMembers(id);
-  const expenses = getGroupExpenses(id);
-  const activity = getGroupActivity(id, 30);
-  const { balances, debts } = computeGroupBalances(id);
+  const members = await getGroupMembers(id);
+  const expenses = await getGroupExpenses(id);
+  const activity = await getGroupActivity(id, 30);
+  const { balances, debts } = await computeGroupBalances(id);
 
   const paidByName = Object.fromEntries(members.map((m) => [m.id, m.name]));
 

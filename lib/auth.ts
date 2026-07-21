@@ -63,9 +63,7 @@ export function toPublicUsers(users: User[]): PublicUser[] {
 export async function getCurrentUser(): Promise<PublicUser | null> {
   const userId = await getSessionUserId();
   if (!userId) return null;
-  const row = db
-    .prepare("SELECT * FROM User WHERE id = ?")
-    .get(userId) as User | undefined;
+  const row = await db.user.findUnique({ where: { id: userId } }) as User | null;
   if (!row) return null;
   return toPublicUser(row);
 }
@@ -78,14 +76,10 @@ export async function requireUser(): Promise<PublicUser> {
   return user;
 }
 
-export function findUserByEmail(email: string): User | undefined {
-  return db.prepare("SELECT * FROM User WHERE email = ?").get(email) as
-    | User
-    | undefined;
+export async function findUserByEmail(email: string) {
+  return db.user.findUnique({ where: { email } }) as unknown as User | null;
 }
 
-export function findUserById(id: string): User | undefined {
-  return db.prepare("SELECT * FROM User WHERE id = ?").get(id) as
-    | User
-    | undefined;
+export async function findUserById(id: string) {
+  return db.user.findUnique({ where: { id } }) as unknown as User | null;
 }

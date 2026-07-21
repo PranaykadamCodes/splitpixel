@@ -35,69 +35,86 @@ export async function createGroupAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const { name, description, avatar, type } = parsed.data;
-  const groupId = nanoid();
+  const { name, description, avatar: emoji, type, memberEmails: validEmails } = parsed.data;
+  const id = crypto.randomUUID();
 
-  db.prepare(
-    `INSERT INTO "Group" (id, name, description, avatar, type, createdBy) VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(groupId, name, description ?? null, avatar, type, user.id);
+  await db.$transaction(async (tx) => {
+    await tx.group.create({
+      data: {
+        id,
+        name,
+        description,
+        avatar: emoji,
+        type,
+        createdBy: user.id,
+      },
+    });
 
-  db.prepare(
-    `INSERT INTO GroupMember (id, groupId, userId) VALUES (?, ?, ?)`
-  ).run(nanoid(), groupId, user.id);
+    await tx.groupMember.create({
+      data: {
+        id: crypto.randomUUID(),
+        groupId: id,
+        userId: user.id,
+      },
+    });
 
-  for (const email of memberEmails) {
-    const member = findUserByEmail(email);
-    if (member && member.id !== user.id) {
-      db.prepare(
-        `INSERT OR IGNORE INTO GroupMember (id, groupId, userId) VALUES (?, ?, ?)`
-      ).run(nanoid(), groupId, member.id);
+    for (const email of validEmails) {
+      const member = await findUserByEmail(email);
+      if (member) {
+        await tx.groupMember.create({
+          data: {
+            id: crypto.randomUUID(),
+            groupId: id,
+            userId: member.id,
+          },
+        });
+      }
     }
-  }
+  });
 
-  logActivity(groupId, user.id, `${user.name} created the group "${name}"`);
-
-  revalidatePath("/groups");
-  redirect(`/groups/${groupId}`);
+  redirect(`/groups/${id}`);
 }
 
-export async function addMemberAction(groupId: string, email: string) {
+export async function addMemberAction(
+  groupId: string,
+  email: string
+): Promise<ActionState> {
   const user = await requireUser();
-  const member = findUserByEmail(email.trim());
-  if (!member) {
-    return { error: "No SplitPixel user found with that email yet" };
-  }
-  db.prepare(
-    `INSERT OR IGNORE INTO GroupMember (id, groupId, userId) VALUES (?, ?, ?)`
-  ).run(nanoid(), groupId, member.id);
 
-  logActivity(groupId, user.id, `${user.name} added ${member.name} to the group`);
+  const member = await findUserByEmail(email.trim());
+  if (!member) return { error: "User not found. They must sign up first." };
+
+  await db.groupMember.create({
+    data: {
+      id: crypto.randomUUID(),
+      groupId,
+      userId: member.id,
+    },
+  });
+
+  await logActivity(groupId, user.id, `added ${member.name}`);
+
   revalidatePath(`/groups/${groupId}`);
   return { success: true };
 }
 
 export async function removeMemberAction(groupId: string, userId: string) {
   const user = await requireUser();
-  const member = db.prepare("SELECT * FROM User WHERE id = ?").get(userId) as
-    | User
-    | undefined;
+  const member = await db.user.findUnique({ where: { id: userId } });
 
-  db.prepare(`DELETE FROM GroupMember WHERE groupId = ? AND userId = ?`).run(
-    groupId,
-    userId
-  );
+  await db.groupMember.delete({
+    where: { groupId_userId: { groupId, userId } },
+  });
 
   if (member) {
-    logActivity(groupId, user.id, `${user.name} removed ${member.name} from the group`);
+    await logActivity(groupId, user.id, `removed ${member.name}`);
   }
+
   revalidatePath(`/groups/${groupId}`);
 }
 
 export async function deleteGroupAction(groupId: string) {
   await requireUser();
-  db.prepare(`DELETE FROM "Group" WHERE id = ?`).run(groupId);
-  revalidatePath("/groups");
+  await db.group.delete({ where: { id: groupId } });
   redirect("/groups");
 }
-
-

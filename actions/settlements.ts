@@ -28,19 +28,26 @@ export async function createSettlementAction(
 
   const { groupId, payerId, receiverId, amount } = parsed.data;
 
-  db.prepare(
-    `INSERT INTO Settlement (id, groupId, payerId, receiverId, amount) VALUES (?, ?, ?, ?, ?)`
-  ).run(nanoid(), groupId, payerId, receiverId, amount);
+  const payer = await findUserById(payerId);
+  const receiver = await findUserById(receiverId);
 
-  const payer = findUserById(payerId);
-  const receiver = findUserById(receiverId);
-  logActivity(
-    groupId,
-    user.id,
-    `${payer?.name ?? "Someone"} settled ₹${amount.toFixed(2)} with ${
-      receiver?.name ?? "someone"
-    }`
-  );
+  if (payer && receiver) {
+    await db.settlement.create({
+      data: {
+        id: nanoid(),
+        groupId,
+        payerId,
+        receiverId,
+        amount,
+      },
+    });
+
+    await logActivity(
+      groupId,
+      user.id,
+      `${payer.name} settled ₹${amount.toFixed(2)} with ${receiver.name}`
+    );
+  }
 
   revalidatePath(`/groups/${groupId}`);
   return { success: true };

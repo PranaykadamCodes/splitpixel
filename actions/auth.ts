@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import {
@@ -29,19 +30,27 @@ export async function registerAction(
 
   const { name, email, password } = parsed.data;
 
-  if (findUserByEmail(email)) {
-    return { error: "An account with this email already exists" };
+  const existingUser = await findUserByEmail(email);
+  if (existingUser) {
+    return { error: "Email already in use" };
   }
 
-  const id = nanoid();
-  const hashed = await hashPassword(password);
+  const hashedPassword = await hashPassword(password);
+  const id = crypto.randomUUID();
 
-  db.prepare(
-    `INSERT INTO User (id, name, email, password, avatar, theme) VALUES (?, ?, ?, ?, ?, 'dark')`
-  ).run(id, name, email, hashed, "🙂");
+  await db.user.create({
+    data: {
+      id,
+      name,
+      email,
+      password: hashedPassword,
+      avatar: "😁",
+      theme: "dark",
+    },
+  });
 
   await createSession(id);
-  return { success: true };
+  redirect("/dashboard");
 }
 
 export async function loginAction(
@@ -58,7 +67,7 @@ export async function loginAction(
   }
 
   const { email, password } = parsed.data;
-  const user = findUserByEmail(email);
+  const user = await findUserByEmail(email);
   if (!user) return { error: "Invalid email or password" };
 
   const valid = await verifyPassword(password, user.password);

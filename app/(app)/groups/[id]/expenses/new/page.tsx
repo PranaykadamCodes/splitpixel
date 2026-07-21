@@ -13,10 +13,10 @@ export default async function NewExpensePage({
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const group = getGroupById(id);
-  if (!group || !isGroupMember(id, user.id)) notFound();
+  const group = await getGroupById(id);
+  if (!group || !(await isGroupMember(id, user.id))) notFound();
 
-  const members = getGroupMembers(id);
+  const members = await getGroupMembers(id);
 
   return (
     <div className="max-w-xl mx-auto space-y-6">

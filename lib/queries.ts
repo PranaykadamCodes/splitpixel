@@ -1,60 +1,59 @@
 import { db } from "@/lib/db";
 import type { Expense, ExpenseSplit, Group, GroupMember, Settlement, User } from "@/types";
 
-export function getUserGroups(userId: string): Group[] {
-  return db
-    .prepare(
-      `SELECT "Group".* FROM "Group"
-       JOIN GroupMember ON GroupMember.groupId = "Group".id
-       WHERE GroupMember.userId = ?
-       ORDER BY "Group".createdAt DESC`
-    )
-    .all(userId) as Group[];
+// NOTE: All Prisma queries are async, so callers MUST use await.
+// The original SQLite code was synchronous.
+// You must ensure that wherever these are called, they are awaited!
+
+export async function getUserGroups(userId: string) {
+  return db.group.findMany({
+    where: { members: { some: { userId } } },
+    orderBy: { createdAt: "desc" },
+  }) as unknown as Group[];
 }
 
-export function getGroupById(groupId: string): Group | undefined {
-  return db.prepare(`SELECT * FROM "Group" WHERE id = ?`).get(groupId) as
-    | Group
-    | undefined;
+export async function getGroupById(groupId: string) {
+  return db.group.findUnique({
+    where: { id: groupId },
+  }) as unknown as Group | null;
 }
 
-export function getGroupMembers(groupId: string): User[] {
-  return db
-    .prepare(
-      `SELECT User.* FROM User
-       JOIN GroupMember ON GroupMember.userId = User.id
-       WHERE GroupMember.groupId = ?`
-    )
-    .all(groupId) as User[];
+export async function getGroupMembers(groupId: string) {
+  return db.user.findMany({
+    where: { groupMemberships: { some: { groupId } } },
+  }) as unknown as User[];
 }
 
-export function isGroupMember(groupId: string, userId: string): boolean {
-  const row = db
-    .prepare(`SELECT id FROM GroupMember WHERE groupId = ? AND userId = ?`)
-    .get(groupId, userId) as GroupMember | undefined;
+export async function isGroupMember(groupId: string, userId: string) {
+  const row = await db.groupMember.findUnique({
+    where: { groupId_userId: { groupId, userId } },
+    select: { id: true }
+  });
   return !!row;
 }
 
-export function getExpenseById(expenseId: string): Expense | undefined {
-  return db.prepare("SELECT * FROM Expense WHERE id = ?").get(expenseId) as
-    | Expense
-    | undefined;
+export async function getExpenseById(expenseId: string) {
+  return db.expense.findUnique({
+    where: { id: expenseId },
+  }) as unknown as Expense | null;
 }
 
-export function getExpenseSplits(expenseId: string): ExpenseSplit[] {
-  return db
-    .prepare("SELECT * FROM ExpenseSplit WHERE expenseId = ?")
-    .all(expenseId) as ExpenseSplit[];
+export async function getExpenseSplits(expenseId: string) {
+  return db.expenseSplit.findMany({
+    where: { expenseId },
+  }) as unknown as ExpenseSplit[];
 }
 
-export function getGroupExpenses(groupId: string): Expense[] {
-  return db
-    .prepare("SELECT * FROM Expense WHERE groupId = ? ORDER BY date DESC, createdAt DESC")
-    .all(groupId) as Expense[];
+export async function getGroupExpenses(groupId: string) {
+  return db.expense.findMany({
+    where: { groupId },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+  }) as unknown as Expense[];
 }
 
-export function getGroupSettlements(groupId: string): Settlement[] {
-  return db
-    .prepare("SELECT * FROM Settlement WHERE groupId = ? ORDER BY date DESC")
-    .all(groupId) as Settlement[];
+export async function getGroupSettlements(groupId: string) {
+  return db.settlement.findMany({
+    where: { groupId },
+    orderBy: { date: "desc" },
+  }) as unknown as Settlement[];
 }

@@ -19,9 +19,9 @@ export default async function SearchPage({
   if (!user) redirect("/login");
 
   const query = q.trim();
-  const groups = query ? searchGroups(user.id, query) : [];
-  const expenses = query ? searchExpenses(user.id, query) : [];
-  const members = query ? searchMembers(user.id, query) : [];
+  const groups = query ? await searchGroups(user.id, query) : [];
+  const expenses = query ? await searchExpenses(user.id, query) : [];
+  const members = query ? await searchMembers(user.id, query) : [];
   const hasResults = groups.length + expenses.length + members.length > 0;
 
   return (

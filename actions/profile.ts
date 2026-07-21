@@ -24,19 +24,20 @@ export async function updateProfileAction(
     return { error: "Invalid avatar" };
   }
 
-  db.prepare(`UPDATE User SET name = ?, avatar = ? WHERE id = ?`).run(
-    name,
-    avatar,
-    user.id
-  );
+  await db.user.update({
+    where: { id: user.id },
+    data: { name, avatar },
+  });
 
   revalidatePath("/profile");
-  revalidatePath("/dashboard");
   return { success: true };
 }
 
-export async function updateThemeAction(theme: "dark" | "light") {
+export async function updateThemeAction(theme: string) {
   const user = await requireUser();
-  db.prepare(`UPDATE User SET theme = ? WHERE id = ?`).run(theme, user.id);
+  await db.user.update({
+    where: { id: user.id },
+    data: { theme },
+  });
   revalidatePath("/", "layout");
 }

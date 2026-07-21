@@ -84,29 +84,43 @@ export async function createExpenseAction(
   } = parsed.data;
 
   if (splitType === "exact") {
-    const total =
-      exactSplits?.reduce((s, x) => s + x.amount, 0) ?? 0;
+    const total = exactSplits?.reduce((s, x) => s + x.amount, 0) ?? 0;
     if (Math.abs(total - amount) > 0.01) {
       return { error: `Exact splits must add up to ${amount.toFixed(2)}` };
     }
   }
 
   const expenseId = nanoid();
-  db.prepare(
-    `INSERT INTO Expense (id, groupId, title, amount, category, notes, date, paidBy, recurrence)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(expenseId, groupId, title, amount, category, notes ?? null, date, paidBy, recurrence);
-
   const splits = buildSplits(amount, splitType, participantIds, exactSplits);
-  const insertSplit = db.prepare(
-    `INSERT INTO ExpenseSplit (id, expenseId, userId, amount) VALUES (?, ?, ?, ?)`
-  );
-  for (const s of splits) {
-    insertSplit.run(nanoid(), expenseId, s.userId, s.amount);
-  }
 
-  logActivity(groupId, user.id, `${user.name} added "${title}"`);
+  await db.$transaction(async (tx) => {
+    await tx.expense.create({
+      data: {
+        id: expenseId,
+        groupId,
+        title,
+        amount,
+        category,
+        notes: notes ?? null,
+        date,
+        paidBy,
+        recurrence,
+      },
+    });
 
+    for (const split of splits) {
+      await tx.expenseSplit.create({
+        data: {
+          id: nanoid(),
+          expenseId,
+          userId: split.userId,
+          amount: split.amount,
+        },
+      });
+    }
+  });
+
+  await logActivity(groupId, user.id, `${user.name} added "${title}"`);
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}`);
 }
@@ -144,38 +158,50 @@ export async function updateExpenseAction(
     }
   }
 
-  db.prepare(
-    `UPDATE Expense SET title=?, amount=?, category=?, notes=?, date=?, paidBy=?, recurrence=? WHERE id=?`
-  ).run(title, amount, category, notes ?? null, date, paidBy, recurrence, expenseId);
-
-  db.prepare(`DELETE FROM ExpenseSplit WHERE expenseId = ?`).run(expenseId);
   const splits = buildSplits(amount, splitType, participantIds, exactSplits);
-  const insertSplit = db.prepare(
-    `INSERT INTO ExpenseSplit (id, expenseId, userId, amount) VALUES (?, ?, ?, ?)`
-  );
-  for (const s of splits) {
-    insertSplit.run(nanoid(), expenseId, s.userId, s.amount);
-  }
 
-  logActivity(groupId, user.id, `${user.name} edited "${title}"`);
+  await db.$transaction(async (tx) => {
+    await tx.expense.update({
+      where: { id: expenseId },
+      data: {
+        title,
+        amount,
+        category,
+        notes: notes ?? null,
+        date,
+        paidBy,
+        recurrence,
+      },
+    });
 
+    await tx.expenseSplit.deleteMany({ where: { expenseId } });
+
+    for (const split of splits) {
+      await tx.expenseSplit.create({
+        data: {
+          id: nanoid(),
+          expenseId,
+          userId: split.userId,
+          amount: split.amount,
+        },
+      });
+    }
+  });
+
+  await logActivity(groupId, user.id, `${user.name} edited "${title}"`);
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}`);
 }
 
 export async function deleteExpenseAction(expenseId: string, groupId: string) {
   const user = await requireUser();
-  const expense = db
-    .prepare("SELECT * FROM Expense WHERE id = ?")
-    .get(expenseId) as Expense | undefined;
-
-  db.prepare(`DELETE FROM Expense WHERE id = ?`).run(expenseId);
-
+  const expense = await db.expense.findUnique({ where: { id: expenseId } });
+  
   if (expense) {
-    logActivity(groupId, user.id, `${user.name} deleted "${expense.title}"`);
+    await db.expense.delete({ where: { id: expenseId } });
+    await logActivity(groupId, user.id, `${user.name} deleted "${expense.title}"`);
   }
+
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}`);
 }
-
-

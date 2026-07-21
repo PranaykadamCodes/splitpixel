@@ -9,7 +9,16 @@ export default async function GroupsPage() {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const groups = getUserGroups(user.id);
+  const groups = await getUserGroups(user.id);
+
+  const groupsData = await Promise.all(
+    groups.map(async (group) => {
+      const members = await getGroupMembers(group.id);
+      const { balances } = await computeGroupBalances(group.id);
+      const mine = balances.find((b) => b.userId === user.id);
+      return { group, memberCount: members.length, myNet: mine?.net ?? 0 };
+    })
+  );
 
   return (
     <div className="space-y-6">
@@ -21,7 +30,7 @@ export default async function GroupsPage() {
         <PixelLinkButton href="/groups/new">+ New group</PixelLinkButton>
       </div>
 
-      {groups.length === 0 ? (
+      {groupsData.length === 0 ? (
         <EmptyState
           emoji="🎲"
           title="No groups yet"
@@ -30,19 +39,14 @@ export default async function GroupsPage() {
         />
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {groups.map((group) => {
-            const members = getGroupMembers(group.id);
-            const { balances } = computeGroupBalances(group.id);
-            const mine = balances.find((b) => b.userId === user.id);
-            return (
-              <GroupCard
-                key={group.id}
-                group={group}
-                memberCount={members.length}
-                myNet={mine?.net ?? 0}
-              />
-            );
-          })}
+          {groupsData.map(({ group, memberCount, myNet }) => (
+            <GroupCard
+              key={group.id}
+              group={group}
+              memberCount={memberCount}
+              myNet={myNet}
+            />
+          ))}
         </div>
       )}
     </div>

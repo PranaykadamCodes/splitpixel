@@ -9,38 +9,32 @@ import type { BalanceEntry, DebtEntry, Expense, ExpenseSplit, Settlement, User }
  * Positive net = the member is owed money overall.
  * Negative net = the member owes money overall.
  */
-export function computeGroupBalances(groupId: string): {
+export async function computeGroupBalances(groupId: string): Promise<{
   balances: BalanceEntry[];
   debts: DebtEntry[];
-} {
-  const members = db
-    .prepare(
-      `SELECT User.* FROM User
-       JOIN GroupMember ON GroupMember.userId = User.id
-       WHERE GroupMember.groupId = ?`
-    )
-    .all(groupId) as User[];
+}> {
+  const members = (await db.user.findMany({
+    where: { groupMemberships: { some: { groupId } } },
+  })) as unknown as User[];
 
   const net: Record<string, number> = {};
   for (const m of members) net[m.id] = 0;
 
-  const expenses = db
-    .prepare("SELECT * FROM Expense WHERE groupId = ?")
-    .all(groupId) as Expense[];
+  const expenses = await db.expense.findMany({
+    where: { groupId },
+    include: { splits: true },
+  });
 
   for (const expense of expenses) {
     net[expense.paidBy] = (net[expense.paidBy] ?? 0) + expense.amount;
-    const splits = db
-      .prepare("SELECT * FROM ExpenseSplit WHERE expenseId = ?")
-      .all(expense.id) as ExpenseSplit[];
-    for (const split of splits) {
+    for (const split of expense.splits) {
       net[split.userId] = (net[split.userId] ?? 0) - split.amount;
     }
   }
 
-  const settlements = db
-    .prepare("SELECT * FROM Settlement WHERE groupId = ?")
-    .all(groupId) as Settlement[];
+  const settlements = (await db.settlement.findMany({
+    where: { groupId },
+  })) as unknown as Settlement[];
 
   for (const s of settlements) {
     // payer already paid receiver back, so payer's debt shrinks (net goes up)

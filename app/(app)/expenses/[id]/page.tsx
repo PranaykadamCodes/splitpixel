@@ -18,14 +18,14 @@ export default async function ExpenseDetailPage({
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const expense = getExpenseById(id);
+  const expense = await getExpenseById(id);
   if (!expense) notFound();
 
-  const group = getGroupById(expense.groupId);
-  if (!group || !isGroupMember(group.id, user.id)) notFound();
+  const group = await getGroupById(expense.groupId);
+  if (!group || !(await isGroupMember(group.id, user.id))) notFound();
 
-  const members = getGroupMembers(group.id);
-  const splits = getExpenseSplits(id);
+  const members = await getGroupMembers(group.id);
+  const splits = await getExpenseSplits(id);
   const memberById = Object.fromEntries(members.map((m) => [m.id, m]));
   const payer = memberById[expense.paidBy];
 
