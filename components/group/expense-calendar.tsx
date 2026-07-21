@@ -26,7 +26,8 @@ import type { Expense } from "@/types";
 function getOccurrencesForMonth(expense: Expense, monthStart: Date, monthEnd: Date): Date[] {
   if (!expense.date) return [];
   
-  const expenseDate = startOfDay(parseISO(expense.date));
+  const parsedDate = typeof expense.date === 'string' ? parseISO(expense.date) : (expense.date as unknown as Date);
+  const expenseDate = startOfDay(parsedDate);
   const occurrences: Date[] = [];
   
   if (expense.recurrence === "none" || !expense.recurrence) {
